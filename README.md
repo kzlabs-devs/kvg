@@ -103,9 +103,24 @@ static void my_draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, void *c
 }
 
 // Draw Kaze Labs logo + scalable single-stroke vector text
-kvg_draw(kvg_logo, sizeof(kvg_logo), 24.0f, 32.0f, 0.90f, 0.0f, 1.0f, my_draw_line, NULL);
-kvg_draw_text(&kvg_font_ems_osmotron,    "KAZE LABS",     50.0f, 24.0f, 0.70f, 0.0f, 1.0f, my_draw_line, NULL);
-kvg_draw_text(&kvg_font_ems_readability, "KVG Engine v1", 50.0f, 44.0f, 0.60f, 0.0f, 1.0f, my_draw_line, NULL);
+// Signature: (buf, len, x, y, scale, angle_rad, reveal_0_to_1, line_cb, ctx)
+kvg_draw(
+    kvg_logo, sizeof(kvg_logo),
+    24.0f, 32.0f, 0.90f, 0.0f, 1.0f,
+    my_draw_line, NULL
+);
+
+// Signature: (font, text, x, y, scale, angle_rad, reveal_0_to_1, line_cb, ctx)
+kvg_draw_text(
+    &kvg_font_ems_osmotron, "KAZE LABS",
+    50.0f, 24.0f, 0.70f, 0.0f, 1.0f,
+    my_draw_line, NULL
+);
+kvg_draw_text(
+    &kvg_font_ems_readability, "KVG Engine v1",
+    50.0f, 44.0f, 0.60f, 0.0f, 1.0f,
+    my_draw_line, NULL
+);
 ```
 
 ## Curated Single-Stroke Font Library
@@ -130,9 +145,33 @@ Only `#include` the font(s) your firmware uses — the remaining headers cost ze
 
 > **Attribution:** The 11 native single-stroke font headers are converted from the [oskay/svg-fonts](https://gitlab.com/oskay/svg-fonts) collection (**SIL Open Font License** / public domain Hershey derivatives).
 
-## Live Streaming Protocol (UART `115200`)
+## Live Streaming & MCP Quickstart (UART `115200`)
 
-`[0xAA, 0x55, anim_mode, len_lo, len_hi, ...kvg_bytes]` → MCU replies `KVG_OK\r\n`
+Send any SVG directly to the STM32 over ST-Link Virtual COM Port without reflashing:
+
+```bash
+python tools/send_svg.py logo.svg --port COM5 --anim 1
+```
+
+**Packet format:**
+
+```text
+[0xAA, 0x55, anim_mode, len_lo, len_hi, ...kvg_bytes]  -->  MCU replies "KVG_OK\r\n"
+```
+
+| `anim_mode` | Effect on STM32 |
+| :---: | :--- |
+| `0x00` | Static frame |
+| `0x01` | Progressive stroke reveal (`0 → 100%`) + breathe |
+| `0x02` | Breathe + subtle tilt |
+| `0x03` | Heartbeat / pulse |
+| `0x04` | Matrix glitch band shift |
+| `0x05` | 3D horizontal flip (`scale_x = cos(θ)`) |
+
+**FastMCP Bridge (`mcp_server.py`):** Exposes three tools so AI agents can drive the OLED live over serial:
+- `oled_list_ports()` — Lists active COM ports and auto-detects the ST-Link Virtual COM port.
+- `oled_send_svg(svg_source, anim_mode, port)` — Compiles a `.svg` file or raw `<svg>` XML to KVG and streams it to the MCU.
+- `oled_send_text(lineas, con_corazon, anim_mode, port)` — Renders short single-stroke vector messages live on the OLED.
 
 ## Roadmap
 
