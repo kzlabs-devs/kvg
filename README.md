@@ -1,7 +1,24 @@
+<p align="center">
+  <img src="./assets/kzlabs_logo.png" alt="Kaze Labs — KVG" width="64" height="64" />
+</p>
+
 <h1 align="center">KVG — Kazehara Vector Graphics</h1>
 
 <p align="center">
-  <b>Compact binary vector engine in pure C99 for STM32 — with SVG compiler, scalable vector fonts, and live UART / MCP streaming (zero-flash updates).</b>
+  <b>Compact binary vector engine in pure C99 for STM32.</b><br/>
+  SVG compiler · 11 curated single-stroke fonts · Live UART / MCP streaming (zero-flash updates).
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.0-D4A034?style=flat-square&labelColor=09090B" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/core-C99%20%C2%B7%20zero%20heap-F4F4F5?style=flat-square&labelColor=09090B" alt="Pure C99" />
+  <img src="https://img.shields.io/badge/fonts-11%20single--stroke-D4A034?style=flat-square&labelColor=09090B" alt="11 Single-Stroke Fonts" />
+  <img src="https://img.shields.io/badge/stream-UART%20%2F%20MCP-D4A034?style=flat-square&labelColor=09090B" alt="UART / MCP" />
+  <img src="https://img.shields.io/badge/license-MIT-A1A1AA?style=flat-square&labelColor=09090B" alt="MIT License" />
+</p>
+
+<p align="center">
+  <a href="https://kzlabs-devs.github.io/kvg-oled-sim/"><b>▶ Try the KVG OLED Browser Simulator</b></a>
 </p>
 
 ---
@@ -128,3 +145,9 @@ Only `#include` the font(s) your firmware uses — the remaining headers cost ze
 ## License
 
 MIT — © 2026 **Kaze Labs**
+
+---
+
+<p align="center">
+  <sub><i>Stealth Black &amp; ENIG Gold — Forged at Kaze Labs.</i></sub>
+</p>
