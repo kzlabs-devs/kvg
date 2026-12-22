@@ -1,0 +1,130 @@
+<h1 align="center">KVG — Kazehara Vector Graphics</h1>
+
+<p align="center">
+  <b>Compact binary vector engine in pure C99 for STM32 — with SVG compiler, scalable vector fonts, and live UART / MCP streaming (zero-flash updates).</b>
+</p>
+
+---
+
+## Why KVG?
+
+Instead of storing static `1,024-byte` `PROGMEM` bitmaps (one array per icon, one font file per pixel size), **KVG** stores a compact **binary stroke recipe** (`Q12.4` fixed-point coordinates, `1/16 px` resolution) and rasterizes it on the MCU in real time.
+
+| Metric (`128×64` 1-bit OLED) | Static Bitmap (`PROGMEM`) | **KVG Binary Vector** |
+| :--- | :---: | :---: |
+| **Single icon (e.g. Kaze Labs logo)** | `1,024 B` | **`357 B`** |
+| **Compact vector icon** | `1,024 B` | **`89 B`** (~91% smaller) |
+| **Single-stroke font (`ASCII 32..126`, 95 glyphs)** | 1 array *per pixel size* | **`~2.8–7.8 KB`** (any size & angle) |
+| **Minimal built-in font (`ASCII 32..95`, 64 glyphs)** | 1 array *per pixel size* | **`1,580 B`** (any size & angle) |
+| **Arbitrary rotation / scaling** | Slow / pixelated | Native math (`scale_x`, `scale_y`, `angle`) |
+| **Progressive stroke reveal (`0 → 100%`)** | Multiple frames | Single `reveal` float |
+| **UART transfer (`115200` baud)** | `~89 ms` / frame (~11 FPS max) | **`~7.7 ms` once**, MCU animates autonomously |
+
+> **Zero dependencies, zero heap:** `src/kvg.h` and `src/kvg.c` depend only on `<stdint.h>`, `<math.h>`, and `<string.h>`. Any display driver (SSD1306 DMA, ST7789, E-Paper, `Adafruit_GFX`, or a PC simulator) plugs in via a single `kvg_line_fn` callback.
+
+---
+
+## Binary Format (`Q12.4`, Little-Endian)
+
+- **Header (4 bytes):** `'K'`, `'V'`, `width (u8)`, `height (u8)`
+- **Opcodes:**
+  - `0x01 MOVE_TO (x, y)` — `5 bytes`
+  - `0x02 LINE_TO (x, y)` — `5 bytes`
+  - `0x03 QUAD_TO (cx, cy, x, y)` — `9 bytes` (subdivided into `KVG_BEZIER_STEPS`, default `8`)
+  - `0x04 CUBIC_TO (c1x, c1y, c2x, c2y, x, y)` — `13 bytes`
+  - `0x05 CLOSE` — `1 byte`
+  - `0xFF END` — `1 byte`
+
+**Recommended complexity budget (`128×64`):** `15–40` instructions (`80–250 B`) for crisp icons, `40–100` (`250–700 B`) for detailed logos/phrases, `2,048 B` default RAM receive buffer.
+
+---
+
+## Repository Layout
+
+```text
+kvg/
+├── src/
+│   ├── kvg.h                 # Public C99 API (callback, transform, font structs)
+│   └── kvg.c                 # Dependency-free rasterizer
+├── assets/
+│   └── kvg_logo.h            # Compiled Kaze Labs logo (357 B default demo)
+├── fonts/
+│   ├── kvg_font_ems_readability.h        # Clean UI default (min 0.60×)
+│   ├── kvg_font_ems_readability_italic.h # Italic UI variant
+│   ├── kvg_font_ems_osmotron.h           # Sci-fi / HUD (min 0.65×)
+│   ├── kvg_font_ems_delight.h            # Friendly rounded sans
+│   ├── kvg_font_ems_nixish.h             # Nixie-inspired technical
+│   ├── kvg_font_ems_nixish_italic.h      # Italic Nixie variant
+│   ├── kvg_font_ems_pancakes.h           # Casual rounded
+│   ├── kvg_font_ems_spacerocks.h         # Geometric retro arcade
+│   ├── kvg_font_ems_tech.h               # Technical architectural
+│   ├── kvg_font_twin_sans.h              # Compact Hershey-derived sans
+│   ├── kvg_font_hershey_sans1.h          # Classic oscilloscope / CAD sans
+│   └── kvg_font_stroke.h                 # Minimal fallback (ASCII 32..95, 1,580 B)
+├── tools/
+│   ├── svg2kvg.py            # SVG -> .kvg binary / C header compiler
+│   ├── svgfont_to_kvg.py     # SVG 1.1 single-stroke <font> -> kvg_font_t header
+│   ├── gen_stroke_font.py    # Generates kvg_font_stroke.h
+│   ├── ttf2svg.py            # TrueType/OpenType (.ttf/.otf) -> SVG paths
+│   └── send_svg.py           # Live UART streamer (115200 baud)
+└── mcp_server.py             # FastMCP bridge (LLM -> UART -> STM32)
+```
+
+---
+
+## Quickstart (C99)
+
+```c
+#include "kvg.h"
+#include "assets/kvg_logo.h"
+#include "fonts/kvg_font_ems_osmotron.h"
+#include "fonts/kvg_font_ems_readability.h"
+
+static void my_draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1, void *ctx) {
+    (void)ctx;
+    ssd1306_draw_line(x0, y0, x1, y1, 1);
+}
+
+// Draw Kaze Labs logo + scalable single-stroke vector text
+kvg_draw(kvg_logo, sizeof(kvg_logo), 24.0f, 32.0f, 0.90f, 0.0f, 1.0f, my_draw_line, NULL);
+kvg_draw_text(&kvg_font_ems_osmotron,    "KAZE LABS",     50.0f, 24.0f, 0.70f, 0.0f, 1.0f, my_draw_line, NULL);
+kvg_draw_text(&kvg_font_ems_readability, "KVG Engine v1", 50.0f, 44.0f, 0.60f, 0.0f, 1.0f, my_draw_line, NULL);
+```
+
+## Curated Single-Stroke Font Library
+
+On 1-bit `128×64` OLED displays, outline `.ttf` fonts produce double-wall clumps at small sizes (`≤14 px`), and un-hinted 1-bit bitmaps snap stems unevenly. **KVG** ships with **11 hardware-tested native single-stroke fonts** (full `ASCII 32..126`, 95 glyphs) converted directly from SVG 1.1 `<font>` definitions:
+
+| Header | Style | Notes |
+| :--- | :--- | :--- |
+| `kvg_font_ems_readability.h` | Clean sans UI | Tested min scale `0.60×` (`12 px` em-box) |
+| `kvg_font_ems_osmotron.h` | Sci-fi / HUD | Tested min scale `0.65×` (`13 px` em-box) |
+| `kvg_font_ems_readability_italic.h` | Italic sans UI | Companion to `EMS Readability` |
+| `kvg_font_ems_delight.h` | Friendly rounded | Crisp lowercase on small OLEDs |
+| `kvg_font_ems_nixish.h` | Nixie-inspired | Technical numeric/display style |
+| `kvg_font_ems_nixish_italic.h` | Italic Nixie | Companion to `EMS Nixish` |
+| `kvg_font_ems_pancakes.h` | Casual rounded | Playful display labels |
+| `kvg_font_ems_spacerocks.h` | Geometric retro | Ultra-compact arcade aesthetic |
+| `kvg_font_ems_tech.h` | Architectural | Technical blueprint feel |
+| `kvg_font_twin_sans.h` | Compact sans | Lightweight Hershey derivative |
+| `kvg_font_hershey_sans1.h` | Oscilloscope CAD | Classic single-stroke engineering font |
+
+Only `#include` the font(s) your firmware uses — the remaining headers cost zero Flash.
+
+> **Attribution:** The 11 native single-stroke font headers are converted from the [oskay/svg-fonts](https://gitlab.com/oskay/svg-fonts) collection (**SIL Open Font License** / public domain Hershey derivatives).
+
+## Live Streaming Protocol (UART `115200`)
+
+`[0xAA, 0x55, anim_mode, len_lo, len_hi, ...kvg_bytes]` → MCU replies `KVG_OK\r\n`
+
+## Roadmap
+
+- Fixed-point (`Q16.16`) math path for Cortex-M0/M3 MCUs without FPU
+- Hardware cycle benchmarks (`DWT->CYCCNT`) comparing `STM32F401RE` vs `STM32F103`
+- Keyframe animation packet over UART (custom easing/scale/angle curves without reflashing)
+- Optional polygon fill & viewport clipping
+- Additional compiled monospace vector font headers
+
+## License
+
+MIT — © 2026 **Kaze Labs**
