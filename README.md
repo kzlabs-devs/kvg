@@ -51,8 +51,10 @@ Measured live via `USART1` (`115200 8N1`) running the real-time **KVG Split-Flap
 | **`STM32F411CEU6`** (Black Pill) | Cortex-M4F | Yes | `100 MHz` | **`31.5 – 33.0 FPS`** |
 | **`STM32WB55CGU6`** (WeAct) | Cortex-M4F | Yes | `64 MHz` | **`27.5 – 28.9 FPS`** |
 | **`STM32F103C8T6`** (WeAct BluePill+) | Cortex-M3 | No (soft-float) | `72 MHz` | **`19.8 – 20.4 FPS`** |
+| **`ATmega328PB`** (Arduino Nano, AVR)* | AVR 8-bit | No (integer `Q12.4`) | `16 MHz` | **`16.0 – 16.6 FPS`** |
 
-> The **hardware FPU** on Cortex-M4F makes a massive difference: `STM32WB55 @ 64 MHz` renders **~40% faster** than `STM32F103 @ 72 MHz` despite running `8 MHz` slower, while `G474 @ 170 MHz` saturates the `400 kHz` I2C bus.
+> The **hardware FPU** on Cortex-M4F makes a massive difference: `STM32WB55 @ 64 MHz` renders **~40% faster** than `STM32F103 @ 72 MHz` despite running `8 MHz` slower, while `G474 @ 170 MHz` saturates the `400 kHz` I2C bus.  
+> \* *Arduino Nano uses `PROGMEM` + single-pass integer `Q12.4` rasterizer and `Wire.h` (`31 B` chunks, no DMA, no external libs): `16,690 B` Flash (51%) / `1,457 B` SRAM (71%).*
 
 ---
 
