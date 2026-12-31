@@ -45,16 +45,18 @@ Instead of storing static `1,024-byte` `PROGMEM` bitmaps (one array per icon, on
 
 Measured live via `USART1` (`115200 8N1`) running the real-time **KVG Split-Flap Flip Clock** (`-O0` Debug build, `1,024 B` DMA framebuffer + `6 B` window command per frame, physical I2C ceiling ~`35–38 FPS`):
 
-| MCU | Core | FPU | `HCLK` | **Measured FPS** |
-| :--- | :---: | :---: | :---: | :---: |
-| **`STM32G474CEU6`** (WeAct) | Cortex-M4F | Yes | `170 MHz` | **`34.0 – 35.0 FPS`** |
-| **`STM32F411CEU6`** (Black Pill) | Cortex-M4F | Yes | `100 MHz` | **`31.5 – 33.0 FPS`** |
-| **`STM32WB55CGU6`** (WeAct) | Cortex-M4F | Yes | `64 MHz` | **`27.5 – 28.9 FPS`** |
-| **`STM32F103C8T6`** (WeAct BluePill+) | Cortex-M3 | No (soft-float) | `72 MHz` | **`19.8 – 20.4 FPS`** |
-| **`ATmega328PB`** (Arduino Nano, AVR)* | AVR 8-bit | No (integer `Q12.4`) | `16 MHz` | **`16.0 – 16.6 FPS`** |
+| MCU | Core | FPU | `HCLK` | Path | **Measured FPS** |
+| :--- | :---: | :---: | :---: | :--- | :---: |
+| **`STM32G474CEU6`** (WeAct) | Cortex-M4F | Yes | `170 MHz` | `float` (`-O0`) + DMA | **`34.0 – 35.0 FPS`** |
+| **`STM32F411CEU6`** (Black Pill) | Cortex-M4F | Yes | `100 MHz` | `float` (`-O0`) + DMA | **`31.5 – 33.0 FPS`** |
+| **`CH32V003F4P6`** (WCH EVT)** | **RISC-V2A** | **No** | **`48 MHz`** | **Integer `Q12.4` (no DMA)** | **`30.0 – 30.7 FPS`** |
+| **`STM32WB55CGU6`** (WeAct) | Cortex-M4F | Yes | `64 MHz` | `float` (`-O0`) + DMA | **`27.5 – 28.9 FPS`** |
+| **`STM32F103C8T6`** (WeAct BluePill+) | Cortex-M3 | No (soft-float) | `72 MHz` | `float` (`-O0`) + DMA | **`19.8 – 20.4 FPS`** |
+| **`ATmega328PB`** (Arduino Nano, AVR)* | AVR 8-bit | No | `16 MHz` | Integer `Q12.4` + `PROGMEM` | **`16.0 – 16.6 FPS`** |
 
-> The **hardware FPU** on Cortex-M4F makes a massive difference: `STM32WB55 @ 64 MHz` renders **~40% faster** than `STM32F103 @ 72 MHz` despite running `8 MHz` slower, while `G474 @ 170 MHz` saturates the `400 kHz` I2C bus.  
-> \* *Arduino Nano uses `PROGMEM` + single-pass integer `Q12.4` rasterizer and `Wire.h` (`31 B` chunks, no DMA, no external libs): `16,690 B` Flash (51%) / `1,457 B` SRAM (71%).*
+> The **hardware FPU** on Cortex-M4F makes a massive difference on the generic `float` path: `STM32WB55 @ 64 MHz` renders **~40% faster** than `STM32F103 @ 72 MHz` despite running `8 MHz` slower, while `G474 @ 170 MHz` saturates the `400 kHz` I2C bus.  
+> \* *Arduino Nano (`Wire.h`, `31 B` chunks, no DMA, zero external libs): `16,690 B` Flash (51%) / `1,457 B` SRAM (71%).*  
+> \*\* *`CH32V003F4P6` (`ch32-hardware-labs`, single-pass integer `Q12.4` + `cos_q8_lut`, zero `printf`, single continuous I2C transfer): `11,940 B` Flash (72.9%) / `1,332 B` SRAM (65.0%).*
 
 ---
 
